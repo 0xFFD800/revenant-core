@@ -581,7 +581,7 @@ public class ComboBox(ButtonDrawables deselected, ButtonDrawables combo, Drawabl
         openComboBox = new([], ComboArea, new()) { Enabled = true };
         openComboBox.Create(scene, time);
         int height = ComboArea.Height;
-        buttons = [.. options.Select((o, i) => new ComboOption(this, o, new(comboPos + new Point(0, height * i), Area.Size)) { Enabled = Enabled })];
+        buttons ??= [.. options.Select((o, i) => new ComboOption(this, o, new(comboPos + new Point(0, height * i), Area.Size)) { Enabled = Enabled })];
         foreach (ComboOption b in buttons)
             openComboBox.Add(b, scene, time);
     }
