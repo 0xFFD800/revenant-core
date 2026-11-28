@@ -72,7 +72,10 @@ public class Container(List<IComponent> initialComponents, Rectangle area, Direc
             if (value && prevFocused != null)
                 prevFocused.HasFocus = true;
             else if (value)
-                components.FirstOrDefault(c => c.Enabled)?.HasFocus = true;
+            {
+                prevFocused = components.FirstOrDefault(c => c.Enabled);
+                prevFocused?.HasFocus = true;
+            }
             else
                 components.ForEach(c => c.HasFocus = false);
         }
@@ -88,7 +91,7 @@ public class Container(List<IComponent> initialComponents, Rectangle area, Direc
         prevFocused = component;
     }
 
-    private bool TryFocusKeyboardSel(Scene scene, string control, Func<Rectangle, Rectangle, bool> canSwitchTo, Func<Rectangle, Rectangle, int> distance)
+    private bool TryFocusKeyboardSel(Scene scene, string control, Func<Rectangle, Rectangle, bool> canSwitchTo)
     {
         if (prevFocused == null || scene.GetControlState(this, control).Position != ControlPositions.Press)
             return false;
@@ -96,7 +99,7 @@ public class Container(List<IComponent> initialComponents, Rectangle area, Direc
         // Select targets based on CanSwitchTo
         IComponent[] targets = [.. components.Where(c => c.Enabled && canSwitchTo(prevFocused.Area, c.Area))];
         // Sort targets by ascending distance
-        targets.Sort((c1, c2) => Math.Sign(distance(prevFocused.Area, c1.Area) - distance(prevFocused.Area, c2.Area)));
+        targets.Sort((c1, c2) => Math.Sign((prevFocused.Area.Center.ToVector2() - c1.Area.Center.ToVector2()).Length() - (prevFocused.Area.Center.ToVector2() - c2.Area.Center.ToVector2()).Length()));
         // Select closest target, if there are any
         IComponent? target = targets.FirstOrDefault();
         if (target != null)
@@ -107,10 +110,10 @@ public class Container(List<IComponent> initialComponents, Rectangle area, Direc
     private bool TryUpdateFocus(Scene scene)
     {
         if (prevFocused?.Active ?? false) return false;
-        if (TryFocusKeyboardSel(scene, controls.Left, (prev, target) => prev.X > target.X + target.Width, (prev, target) => prev.X - (target.X + target.Width))
-         || TryFocusKeyboardSel(scene, controls.Right, (prev, target) => prev.X + prev.Width < target.X, (prev, target) => target.X - (prev.X + prev.Width))
-         || TryFocusKeyboardSel(scene, controls.Up, (prev, target) => prev.Y > target.Y + target.Height, (prev, target) => prev.Y - (target.Y + target.Height))
-         || TryFocusKeyboardSel(scene, controls.Down, (prev, target) => prev.Y + prev.Height < target.Y, (prev, target) => target.Y - (prev.Y + prev.Height)))
+        if (TryFocusKeyboardSel(scene, controls.Left, (prev, target) => prev.X > target.X + target.Width)
+         || TryFocusKeyboardSel(scene, controls.Right, (prev, target) => prev.X + prev.Width < target.X)
+         || TryFocusKeyboardSel(scene, controls.Up, (prev, target) => prev.Y > target.Y + target.Height)
+         || TryFocusKeyboardSel(scene, controls.Down, (prev, target) => prev.Y + prev.Height < target.Y))
             return true;
 
         // Start searching from the end, because we want the highest Z value.
@@ -204,7 +207,7 @@ public class Label(Drawable[] toDraw, float z) : Scythe, IComponent
     public DrawLayer Layer => DrawLayer.UI;
     public virtual float Z => z;
 
-    protected IAnimationHook[] Hooks => [..hooks];
+    protected IAnimationHook[] Hooks => [.. hooks];
     protected virtual Drawable[] ToDraw => toDraw;
 
     public override void Add(IMortal mortal, Scene scene, FrameTime time)
@@ -291,36 +294,36 @@ public record struct ButtonDrawables(Drawable[] Unfocused, Drawable[] Disabled, 
     /// Applies ShallowCopy to all sub-drawables.
     /// </summary>
     public readonly ButtonDrawables ShallowCopy() => new(
-        [..Unfocused.Select(d => d.ShallowCopy())],
-        [..Disabled.Select(d => d.ShallowCopy())],
-        [..Focused.Select(d => d.ShallowCopy())],
-        [..Clicked.Select(d => d.ShallowCopy())]);
+        [.. Unfocused.Select(d => d.ShallowCopy())],
+        [.. Disabled.Select(d => d.ShallowCopy())],
+        [.. Focused.Select(d => d.ShallowCopy())],
+        [.. Clicked.Select(d => d.ShallowCopy())]);
 
     /// <summary>
     /// Applies SetPos to all sub-drawables with the provided position vector.
     /// </summary>
     /// <param name="pos">The position to set all sub-drawables to the position of.</param>
     public readonly ButtonDrawables SetPos(Vector2 pos) => new(
-        [..Unfocused.Select(d => d.SetPos(pos))],
-        [..Disabled.Select(d => d.SetPos(pos))],
-        [..Focused.Select(d => d.SetPos(pos))],
-        [..Clicked.Select(d => d.SetPos(pos))]);
+        [.. Unfocused.Select(d => d.SetPos(pos))],
+        [.. Disabled.Select(d => d.SetPos(pos))],
+        [.. Focused.Select(d => d.SetPos(pos))],
+        [.. Clicked.Select(d => d.SetPos(pos))]);
 
     /// <summary>
     /// Applies SetCenter to all sub-drawables with the provided position vector.
     /// </summary>
     /// <param name="pos">The position to center all sub-drawables at.</param>
     public readonly ButtonDrawables SetCenter(Vector2 pos) => new(
-        [..Unfocused.Select(d => d.SetCenter(pos))],
-        [..Disabled.Select(d => d.SetCenter(pos))],
-        [..Focused.Select(d => d.SetCenter(pos))],
-        [..Clicked.Select(d => d.SetCenter(pos))]);
+        [.. Unfocused.Select(d => d.SetCenter(pos))],
+        [.. Disabled.Select(d => d.SetCenter(pos))],
+        [.. Focused.Select(d => d.SetCenter(pos))],
+        [.. Clicked.Select(d => d.SetCenter(pos))]);
 
     public static ButtonDrawables operator +(ButtonDrawables left, ButtonDrawables right) => new(
-        [..left.Unfocused.Concat(right.Unfocused)], 
-        [..left.Disabled.Concat(right.Disabled)], 
-        [..left.Focused.Concat(right.Focused)], 
-        [..left.Clicked.Concat(right.Clicked)]);
+        [.. left.Unfocused.Concat(right.Unfocused)],
+        [.. left.Disabled.Concat(right.Disabled)],
+        [.. left.Focused.Concat(right.Focused)],
+        [.. left.Clicked.Concat(right.Clicked)]);
 }
 
 /// <summary>
@@ -520,10 +523,10 @@ public class RadioGroup(ButtonDrawables deselected, ButtonDrawables[] options, D
             float y = a.Y + i * a.Height * 1.5F;
             options[i].SetPos(new(a.X + a.Width * 1.5F, y + a.Height / 2 - h / 2));
             ButtonDrawables d = deselected.ShallowCopy().SetPos(new(a.X, y));
-            Drawable[] s = [..selected.Select(sel => sel.ShallowCopy().SetPos(new(a.X, y)))];
-            buttons.Add(new(this, i, d + options[i], [..s.Concat(options[i].Clicked)], click, z) { Enabled = true });
+            Drawable[] s = [.. selected.Select(sel => sel.ShallowCopy().SetPos(new(a.X, y)))];
+            buttons.Add(new(this, i, d + options[i], [.. s.Concat(options[i].Clicked)], click, z) { Enabled = true });
         }
-        return [..buttons];
+        return [.. buttons];
     }
 }
 
@@ -556,7 +559,7 @@ public class RadioButton(RadioGroup g, int index, ButtonDrawables deselected, Dr
 /// <param name="interact">The control which indicates opening the combo box or selecting an option.</param>
 /// <param name="cancel">The control which indicates that the user is canceling the interaction.</param>
 /// <param name="z">The z-value at which the whole group should be displayed.</param>
-public class ComboBox(ButtonDrawables deselected, ButtonDrawables combo, Drawable[] options, Point comboPos, string interact, string cancel, float z) 
+public class ComboBox(ButtonDrawables deselected, ButtonDrawables combo, Drawable[] options, Point comboPos, string interact, string cancel, float z)
     : ModalInput(deselected, interact, cancel, z), IComponent
 {
     private readonly ButtonDrawables combo = combo;
@@ -567,7 +570,7 @@ public class ComboBox(ButtonDrawables deselected, ButtonDrawables combo, Drawabl
 
     private Rectangle ComboArea => combo.Unfocused.Aggregate(new Rectangle(), (r, c) => Rectangle.Union(r, c.Area));
     protected override Drawable[] ToDraw => Active ? [] // Handled by drawing openComboBox
-        : SelIndex.HasValue ? [..base.ToDraw.Append(options[SelIndex.Value].ShallowCopy().SetPos(Area.Location.ToVector2()))]
+        : SelIndex.HasValue ? [.. base.ToDraw.Append(options[SelIndex.Value].ShallowCopy().SetPos(Area.Location.ToVector2()))]
         : base.ToDraw;
     public int? SelIndex => buttons?.Length > 0 && buttons.Any(b => b.sel) ? buttons.Index().First(b => b.Item.sel).Index : null;
     public override float Z => active ? z - 2 : z;
@@ -594,10 +597,10 @@ public class ComboBox(ButtonDrawables deselected, ButtonDrawables combo, Drawabl
     {
         bool startActive = Active;
         base.Tick(scene, time);
-        if (startActive)
+        if (startActive && openComboBox != null && buttons != null)
         {
-            openComboBox?.HasFocus = HasFocus;
-            openComboBox?.Tick(scene, time);
+            openComboBox.HasFocus = true;
+            openComboBox.Tick(scene, time);
         }
     }
 
