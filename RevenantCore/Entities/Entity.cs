@@ -11,10 +11,12 @@ namespace RevenantCore.Entities;
 /// A collideable object which handles its own dynamic behavior and drawing behavior.
 /// </summary>
 /// <param name="spec">The spec defining data for this entity.</param>
-/// <param name="animations">The collection of animations used to find the sprites to draw.</param>
-public class Entity(EntitySpec spec, AnimationCollection animations) : ICollideable, ITickable, IVisible
+/// <param name="core">The core which will load data for this entity.</param>
+public class Entity(EntitySpec spec, Core core) : ICollideable, ITickable, IVisible
 {
     private Vector3 bounds = spec.Bounds.Data;
+    protected readonly AnimationCollection anims = core.LoadAnimationCollection(spec.Animations);
+
 
     /// <summary>
     /// The agent which controls this entity's behavior.
@@ -36,14 +38,14 @@ public class Entity(EntitySpec spec, AnimationCollection animations) : ICollidea
 
     public InteractionType[] Interactions => Agent.Interactions;
 
-    public void Create(Scene scene, FrameTime time)
+    public virtual void Create(Scene scene, FrameTime time)
     {
         Agent.Create(scene, time);
     }
 
     public virtual void Draw(View view, Camera camera)
     {
-        view.Screen.Draw(animations.GetFrame(Agent.Animation, view.Time)
+        view.Screen.Draw(GetFrame(view.Time)
             .SetBase(camera.Project(Position))
             .RotateAroundCenter());
     }
@@ -57,4 +59,11 @@ public class Entity(EntitySpec spec, AnimationCollection animations) : ICollidea
     {
         Agent.Apply(this, scene, time);
     }
+
+    /// <summary>
+    /// Selects the current gameplay frame to draw based on the in-game time.
+    /// </summary>
+    /// <param name="time">The current in-game time.</param>
+    /// <returns>The frame to draw at the current time.</returns>
+    protected virtual Drawable GetFrame(FrameTime time) => anims.GetFrame(Agent.Animation, time);
 }

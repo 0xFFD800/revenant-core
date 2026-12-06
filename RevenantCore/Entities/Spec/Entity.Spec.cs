@@ -37,4 +37,11 @@ public class EntitySpec
     /// The layer in which this entity should be drawn.
     /// </summary>
     public DrawLayer Layer { get; set; } = DrawLayer.Scene;
+
+    /// <summary>
+    /// Creates this entity, loading the relevant data from the given core object.
+    /// </summary>
+    /// <param name="core">The core object to use to load data.</param>
+    /// <returns>The entity created for this spec from the given core.</returns>
+    public virtual Entity Create(Core core) => new(this, core);
 }

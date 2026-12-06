@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -32,6 +31,13 @@ public interface IImpl
     /// <param name="registry">The registry builder to register new controls with.</param>
     /// <returns>The registry builder passed to this method.</returns>
     ControlRegistryBuilder RegisterControls(ControlRegistryBuilder registry);
+
+    /// <summary>
+    /// Called to register additional entity type mappings.
+    /// </summary>
+    /// <param name="registry">The registry builder to register new type mappings with.</param>
+    /// <returns>The registry builder passed to this method.</returns>
+    SpecRegistryBuilder RegisterEntities(SpecRegistryBuilder registry);
 
     /// <summary>
     /// Called to register additional cutscene type mappings.
@@ -158,6 +164,9 @@ internal class CoreImpl : IImpl
         .Register("concurrentBlock", typeof(ConcurrentBlockSpec))
         .Register("load", typeof(LoadCutsceneSpec));
 
+    public SpecRegistryBuilder RegisterEntities(SpecRegistryBuilder registry) => registry
+        .Register("entity", typeof(EntitySpec));
+
     public SpecRegistryBuilder RegisterAgents(SpecRegistryBuilder registry) => registry
         .Register("nullAgent", typeof(NullAgentSpec))
         .Register("trackingAgent", typeof(TrackingAgentSpec))
@@ -175,7 +184,7 @@ internal class CoreImpl : IImpl
 public class Core
 {
     private readonly CoreImpl coreImpl = new();
-    private readonly ISpec cutsceneRegistry, agentRegistry, trackerRegistry;
+    private readonly ISpec cutsceneRegistry, entityRegistry, agentRegistry, trackerRegistry;
     private readonly ILoader loader;
     private readonly Dictionary<string, AnimationCollection> cachedAnimations = [];
     private readonly Dictionary<string, IFont> cachedFonts = [];
@@ -212,6 +221,11 @@ public class Core
         foreach (IImpl impl in allImpls)
             impl.RegisterCutscenes(cutsceneBuilder);
         cutsceneRegistry = cutsceneBuilder.Build();
+
+        SpecRegistryBuilder entityBuilder = new();
+        foreach (IImpl impl in allImpls)
+            impl.RegisterEntities(entityBuilder);
+        entityRegistry = entityBuilder.Build();
 
         SpecRegistryBuilder agentBuilder = new();
         foreach (IImpl impl in allImpls)
@@ -272,9 +286,9 @@ public class Core
     /// <returns>The entity instance created for the provided YAML.</returns>
     public Entity LoadEntity(string yaml)
     {
-        IDeserializer deserializer = Serializers.CreateDeserializer([agentRegistry, trackerRegistry]);
+        IDeserializer deserializer = Serializers.CreateDeserializer([entityRegistry, agentRegistry, trackerRegistry]);
         EntitySpec spec = deserializer.Deserialize<EntitySpec>(yaml);
-        return new Entity(spec, LoadAnimationCollection(spec.Animations));
+        return spec.Create(this);
     }
 
     /// <summary>
