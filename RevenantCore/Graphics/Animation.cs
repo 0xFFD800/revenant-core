@@ -85,6 +85,21 @@ public class TimedAnimation(double lengthMillis) : IAnimationHook
 }
 
 /// <summary>
+/// TODO
+/// </summary>
+/// <param name="lengthMillis"></param>
+/// <param name="start"></param>
+/// <param name="end"></param>
+public class ColorAnimation(double lengthMillis, Color start, Color end) : TimedAnimation(lengthMillis), IAnimationHook
+{
+    public override void Apply(Drawable drawable, FrameTime time)
+    {
+        drawable.SetMask(Color.Lerp(start, end, (float)GetRatio(time.Millis)));
+        base.Apply(drawable, time);
+    }
+}
+
+/// <summary>
 /// An animation which fades in opacity from clear to opaque or vice versa.
 /// </summary>
 /// <param name="reverse">If false, fade from clear to opaque; otherwise, fade in the other direction.</param>
