@@ -14,8 +14,10 @@ namespace RevenantCore.Cutscenes;
 /// which map to automated changes in the game world.
 /// </summary>
 /// <param name="universe">The universe in which this cutscene will be triggered. Provides event information.</param>
-public abstract class Cutscene(Universe universe, CutsceneSpec spec) : IVisible, ITickable, IControllable
+public abstract class Cutscene(Universe universe, CutsceneSpec spec) : Scythe, IVisible, ITickable, IControllable
 {
+    private readonly List<IAnimationHook> hooks = [];
+
     /// <summary>
     /// The filter which determines whether this cutscene will be triggered or not.
     /// </summary>
@@ -28,17 +30,45 @@ public abstract class Cutscene(Universe universe, CutsceneSpec spec) : IVisible,
     /// Whether this cutscene has completed all its cutscene logic.
     /// </summary>
     protected bool complete = false;
-    public bool IsDead => !filter.Evaluate(universe.Events) || complete;
 
-    public abstract void Create(Scene scene, FrameTime time);
-    public abstract void Draw(View view, Camera camera);
-    public abstract void Tick(Scene scene, FrameTime time);
+    /// <summary>
+    /// The drawables which should be animated by the animations owned by this cutscene.
+    /// </summary>
+    public abstract Drawable[] ToAnimate { get; }
+    public override bool IsDead => !filter.Evaluate(universe.Events) || complete;
+
+    public override void Add(IMortal mortal, Scene scene, FrameTime time)
+    {
+        base.Add(mortal, scene, time);
+        if (mortal is IAnimationHook hook)
+            hooks.Add(hook);
+    }
+
+    public virtual void Animate(IAnimationHook hook, Scene scene, FrameTime time)
+    {
+        Add(hook, scene, time);
+    }
+
+    public virtual void Draw(View view, Camera camera)
+    {
+        foreach (Drawable d in ToAnimate)
+            foreach (IAnimationHook a in hooks)
+                a.Apply(d, view.Time);
+    }
 
     public virtual bool Matches(IControllable other) => other == this;
 
-    public virtual void Glean(Scene scene, FrameTime time)
+    public override void Glean(Scene scene, FrameTime time)
     {
         complete = false;
+        base.Glean(scene, time);
+    }
+
+    protected override void Reap(IMortal mortal, Scene scene, FrameTime time)
+    {
+        base.Reap(mortal, scene, time);
+        if (mortal is IAnimationHook hook)
+            hooks.Remove(hook);
     }
 }
 
@@ -61,6 +91,7 @@ internal class SequentialBlock(Universe universe, SequentialBlockSpec spec) : Cu
     /// </summary>
     private Cutscene? ActiveChild => index < children.Length ? children[index] : null;
 
+    public override Drawable[] ToAnimate => [];
     public override float Z => ActiveChild?.Z ?? 0;
 
     /// <summary>
@@ -82,6 +113,11 @@ internal class SequentialBlock(Universe universe, SequentialBlockSpec spec) : Cu
         complete = ActiveChild == null;
     }
 
+    public override void Animate(IAnimationHook hook, Scene scene, FrameTime time)
+    {
+        ActiveChild?.Animate(hook, scene, time);
+    }
+
     public override bool Matches(IControllable other) => base.Matches(other) || (ActiveChild?.Matches(other) ?? false);
 
     public override void Create(Scene scene, FrameTime time)
@@ -94,6 +130,7 @@ internal class SequentialBlock(Universe universe, SequentialBlockSpec spec) : Cu
 
     public override void Draw(View view, Camera camera)
     {
+        base.Draw(view, camera);
         ActiveChild?.Draw(view, camera);
     }
 
@@ -121,12 +158,19 @@ internal class ConcurrentBlock(Universe universe, ConcurrentBlockSpec spec) : Cu
     private readonly Cutscene[] children = [.. spec.Children.Select(c => c.Create(universe))];
     private readonly List<Cutscene> activeChildren = [];
 
+    public override Drawable[] ToAnimate => [];
     public override float Z => activeChildren.Count == 0 ? 0 : activeChildren.Max(c => c.Z);
 
     private void UpdateState()
     {
         activeChildren.Sort((c1, c2) => c1.Z.CompareTo(c2.Z));
         complete = activeChildren.Count == 0;
+    }
+
+    public override void Animate(IAnimationHook hook, Scene scene, FrameTime time)
+    {
+        foreach (Cutscene c in activeChildren)
+            c.Animate(hook, scene, time);
     }
 
     public override bool Matches(IControllable other) => base.Matches(other) || activeChildren.Any(c => c.Matches(other));
@@ -147,6 +191,7 @@ internal class ConcurrentBlock(Universe universe, ConcurrentBlockSpec spec) : Cu
 
     public override void Draw(View view, Camera camera)
     {
+        base.Draw(view, camera);
         foreach (Cutscene child in activeChildren)
             child.Draw(view, camera);
     }
@@ -179,6 +224,7 @@ internal class ConcurrentBlock(Universe universe, ConcurrentBlockSpec spec) : Cu
 /// <param name="universe">The universe in which this cutscene will be triggered. Provides event information.</param>
 public abstract class InstantCutscene(Universe universe, CutsceneSpec spec) : Cutscene(universe, spec)
 {
+    public override Drawable[] ToAnimate => [];
     public override float Z => 0;
 
     public override void Create(Scene scene, FrameTime time)

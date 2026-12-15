@@ -85,11 +85,10 @@ public class TimedAnimation(double lengthMillis) : IAnimationHook
 }
 
 /// <summary>
-/// TODO
+/// An animation which fades the color mask of drawables it is applied to from one color to another.
 /// </summary>
-/// <param name="lengthMillis"></param>
-/// <param name="start"></param>
-/// <param name="end"></param>
+/// <param name="start">The color at which to start fading.</param>
+/// <param name="end">The color to fade to.</param>
 public class ColorAnimation(double lengthMillis, Color start, Color end) : TimedAnimation(lengthMillis), IAnimationHook
 {
     public override void Apply(Drawable drawable, FrameTime time)
