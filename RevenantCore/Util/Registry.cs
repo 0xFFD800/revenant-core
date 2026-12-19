@@ -9,10 +9,14 @@ namespace RevenantCore.Util;
 /// A finalized spec registry. Contains all type mappings populated during the registry phase.
 /// </summary>
 /// <param name="registry">The finalized tag to type map.</param>
-internal class SpecRegistry(FrozenDictionary<string, Type> registry) : ISpec
+/// <param name="processors">The finalized list of processors to apply specifically to deserializers.</param>
+internal class SpecRegistry(FrozenDictionary<string, Type> registry, Action<DeserializerBuilder>[] processors) : ISpec
 {
     public T PopulateOptions<T>(T builder) where T : BuilderSkeleton<T>
     {
+        if (builder is DeserializerBuilder deserializer)
+            foreach (Action<DeserializerBuilder> action in processors)
+                action(deserializer);
         foreach (KeyValuePair<string, Type> item in registry)
             builder.WithTagMapping(item.Key, item.Value);
         return builder;
@@ -25,6 +29,7 @@ internal class SpecRegistry(FrozenDictionary<string, Type> registry) : ISpec
 public class SpecRegistryBuilder
 {
     private readonly Dictionary<string, Type> registry = [];
+    private readonly List<Action<DeserializerBuilder>> processors = [];
 
     /// <summary>
     /// Registers a new tag-to-type mapping.
@@ -41,8 +46,22 @@ public class SpecRegistryBuilder
     }
 
     /// <summary>
+    /// Sets the default type to interpret the static type as.
+    /// This is most useful in situations where an abstract type is typically interpreted as one subclass, 
+    /// but that may need to be overridden in some situations.
+    /// </summary>
+    /// <typeparam name="S">The parent type which should be interpreted as a different type.</typeparam>
+    /// <typeparam name="D">The default type to interpret the static type as.</typeparam>
+    /// <returns>The builder object.</returns>
+    public SpecRegistryBuilder SetDefault<S, D>() where D : S
+    {
+        processors.Add(d => d.WithTypeMapping<S, D>());
+        return this;
+    }
+
+    /// <summary>
     /// Builds and finalizes the registry.
     /// </summary>
     /// <returns>The finalized registry.</returns>
-    public ISpec Build() => new SpecRegistry(registry.ToFrozenDictionary());
+    public ISpec Build() => new SpecRegistry(registry.ToFrozenDictionary(), [..processors]);
 }

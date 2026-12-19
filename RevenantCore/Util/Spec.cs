@@ -1,3 +1,4 @@
+using RevenantCore.Graphics.Spec;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
@@ -22,10 +23,7 @@ public interface ISpec
 /// </summary>
 internal class StandardSpec : ISpec
 {
-    private StandardSpec()
-    {
-
-    }
+    private StandardSpec() { }
 
     public T PopulateOptions<T>(T builder) where T : BuilderSkeleton<T> => builder
         .WithNamingConvention(CamelCaseNamingConvention.Instance)
@@ -58,6 +56,7 @@ public static class Serializers
     public static IDeserializer CreateDeserializer(ISpec[] specs)
     {
         DeserializerBuilder b = new();
+        b.WithTypeMapping<AnimationSpec, FrameSpec>();
         StandardSpec.Instance.PopulateOptions(b);
         foreach (ISpec spec in specs)
             spec.PopulateOptions(b);

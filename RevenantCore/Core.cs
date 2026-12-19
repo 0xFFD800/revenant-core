@@ -59,6 +59,13 @@ public interface IImpl
     /// <param name="registry">The registry builder to register new type mappings with.</param>
     /// <returns>The registry builder passed to this method.</returns>
     SpecRegistryBuilder RegisterTrackers(SpecRegistryBuilder registry);
+
+    /// <summary>
+    /// Called to register additional animation piece type mappings.
+    /// </summary>
+    /// <param name="registry">The registry builder to register new type mappings with.</param>
+    /// <returns>The registry builder passed to this method.</returns>
+    SpecRegistryBuilder RegisterAnimations(SpecRegistryBuilder registry);
 }
 
 /// <summary>
@@ -176,6 +183,11 @@ internal class CoreImpl : IImpl
         .Register("moveableTracker", typeof(MoveableTrackerSpec))
         .Register("forwardLookingTracker", typeof(ForwardLookingTrackerSpec))
         .Register("wanderTracker", typeof(WanderTrackerSpec));
+
+    public SpecRegistryBuilder RegisterAnimations(SpecRegistryBuilder registry) => registry
+        .SetDefault<AnimationSpec, FrameSpec>()
+        .Register("frame", typeof(FrameSpec))
+        .Register("repeat", typeof(RepeatSpec));
 }
 
 /// <summary>
@@ -184,7 +196,7 @@ internal class CoreImpl : IImpl
 public class Core
 {
     private readonly CoreImpl coreImpl = new();
-    private readonly ISpec cutsceneRegistry, entityRegistry, agentRegistry, trackerRegistry;
+    private readonly ISpec cutsceneRegistry, entityRegistry, agentRegistry, trackerRegistry, animationRegistry;
     private readonly ILoader loader;
     private readonly Dictionary<string, AnimationCollection> cachedAnimations = [];
     private readonly Dictionary<string, IFont> cachedFonts = [];
@@ -213,29 +225,26 @@ public class Core
         IImpl[] allImpls = [.. impls.Prepend(coreImpl)];
 
         ControlRegistryBuilder controlBuilder = new();
-        foreach (IImpl impl in allImpls)
-            impl.RegisterControls(controlBuilder);
-        Controls = controlBuilder.Build();
-
         SpecRegistryBuilder cutsceneBuilder = new();
-        foreach (IImpl impl in allImpls)
-            impl.RegisterCutscenes(cutsceneBuilder);
-        cutsceneRegistry = cutsceneBuilder.Build();
-
         SpecRegistryBuilder entityBuilder = new();
-        foreach (IImpl impl in allImpls)
-            impl.RegisterEntities(entityBuilder);
-        entityRegistry = entityBuilder.Build();
-
         SpecRegistryBuilder agentBuilder = new();
-        foreach (IImpl impl in allImpls)
-            impl.RegisterAgents(agentBuilder);
-        agentRegistry = agentBuilder.Build();
-
         SpecRegistryBuilder trackerBuilder = new();
+        SpecRegistryBuilder animationBuilder = new();
         foreach (IImpl impl in allImpls)
+        {
+            impl.RegisterControls(controlBuilder);
+            impl.RegisterCutscenes(cutsceneBuilder);
+            impl.RegisterEntities(entityBuilder);
+            impl.RegisterAgents(agentBuilder);
             impl.RegisterTrackers(trackerBuilder);
+            impl.RegisterAnimations(animationBuilder);
+        }
+        Controls = controlBuilder.Build();
+        cutsceneRegistry = cutsceneBuilder.Build();
+        entityRegistry = entityBuilder.Build();
+        agentRegistry = agentBuilder.Build();
         trackerRegistry = trackerBuilder.Build();
+        animationRegistry = animationBuilder.Build();
     }
 
     /// <summary>
@@ -262,14 +271,14 @@ public class Core
         if (cachedAnimations.TryGetValue(path, out AnimationCollection? result))
             return result;
         string yaml = File.ReadAllText(path);
-        IDeserializer deserializer = Serializers.CreateDeserializer([]);
+        IDeserializer deserializer = Serializers.CreateDeserializer([animationRegistry]);
         AnimationCollectionSpec spec = deserializer.Deserialize<AnimationCollectionSpec>(yaml);
         Dictionary<string, Drawable> sprites = spec.Sprites
             .Select(s => new KeyValuePair<string, Drawable>(s.Key, loader.LoadSprite(s.Value)))
             .ToDictionary();
         result = new(spec.Animations.Select(a =>
-            new KeyValuePair<string, Animation>(a.Key, new([..a.Value.Select(f =>
-                (sprites.GetValueOrDefault(f.Sprite ?? spec.DefaultSprite)
+            new KeyValuePair<string, Animation>(a.Key, new([..a.Value.SelectMany(a => a.Expand)
+                .Select(f => (sprites.GetValueOrDefault(f.Sprite ?? spec.DefaultSprite)
                         ?? loader.LoadSprite(f.Sprite ?? spec.DefaultSprite))
                     .ShallowCopy()
                     .SetSource(f.Source?.Data)

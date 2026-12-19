@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using RevenantCore.Scenes.Spec;
 
@@ -36,9 +37,20 @@ public class RectangleSpec
 }
 
 /// <summary>
+/// A piece of an animation which expands to one or more frames.
+/// </summary>
+public abstract class AnimationSpec
+{
+    /// <summary>
+    /// Expands this animation to the frames of which it is composed.
+    /// </summary>
+    public abstract FrameSpec[] Expand { get; }
+}
+
+/// <summary>
 /// A YAML-serializable spec representing a single frame of an animation.
 /// </summary>
-public class FrameSpec
+public class FrameSpec : AnimationSpec
 {
     /// <summary>
     /// If this is a key into the Sprites dictionary of the parent collection, 
@@ -59,6 +71,27 @@ public class FrameSpec
     /// This allows multiple layers to be drawn without having to take up the same area in the base image.
     /// </summary>
     public Vector2Spec Offset { get; set; } = new();
+
+    public override FrameSpec[] Expand => [this];
+}
+
+/// <summary>
+/// A spec representing a piece of an animation which cycles through one or more frames several times.
+/// </summary>
+public class RepeatSpec : AnimationSpec
+{
+    /// <summary>
+    /// The frames to repeat.
+    /// </summary>
+    public FrameSpec[] Frames { get; set; } = [];
+
+    /// <summary>
+    /// How many times to repeat the specified frames.
+    /// Negative numbers will result in an error.
+    /// </summary>
+    public int Times = 1;
+
+    public override FrameSpec[] Expand => [..Enumerable.Repeat(Frames, Times).SelectMany(f => f)];
 }
 
 /// <summary>
@@ -79,7 +112,7 @@ public class AnimationCollectionSpec
     /// Keys should be the IDs for each animation, while values should be the list of sprites
     /// which compose this animation.
     /// </summary>
-    public Dictionary<string, FrameSpec[]> Animations { get; set; } = [];
+    public Dictionary<string, AnimationSpec[]> Animations { get; set; } = [];
 
     /// <summary>
     /// The number of milliseconds for which to display each frame.
