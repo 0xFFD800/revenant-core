@@ -185,9 +185,7 @@ internal class CoreImpl : IImpl
         .Register("wanderTracker", typeof(WanderTrackerSpec));
 
     public SpecRegistryBuilder RegisterAnimations(SpecRegistryBuilder registry) => registry
-        .SetDefault<AnimationSpec, FrameSpec>()
-        .Register("frame", typeof(FrameSpec))
-        .Register("repeat", typeof(RepeatSpec));
+        .RegisterKeys<AnimationSpec>([("sprites", typeof(FrameSpec)), ("frames", typeof(RepeatSpec))]);
 }
 
 /// <summary>

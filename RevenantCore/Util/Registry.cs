@@ -51,11 +51,11 @@ public class SpecRegistryBuilder
     /// but that may need to be overridden in some situations.
     /// </summary>
     /// <typeparam name="S">The parent type which should be interpreted as a different type.</typeparam>
-    /// <typeparam name="D">The default type to interpret the static type as.</typeparam>
+    /// <param name="keys"></param>
     /// <returns>The builder object.</returns>
-    public SpecRegistryBuilder SetDefault<S, D>() where D : S
+    public SpecRegistryBuilder RegisterKeys<S>((string, Type)[] keys)
     {
-        processors.Add(d => d.WithTypeMapping<S, D>());
+        processors.Add(d => d.WithTypeDiscriminatingNodeDeserializer(o => o.AddUniqueKeyTypeDiscriminator<S>(keys)));
         return this;
     }
 
