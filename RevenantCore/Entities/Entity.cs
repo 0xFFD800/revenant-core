@@ -65,5 +65,5 @@ public class Entity(EntitySpec spec, Core core) : ICollideable, ITickable, IVisi
     /// </summary>
     /// <param name="time">The current in-game time.</param>
     /// <returns>The frame to draw at the current time.</returns>
-    protected virtual Drawable GetFrame(FrameTime time) => anims.GetFrame(Agent.Animation, time);
+    public virtual Drawable GetFrame(FrameTime time) => anims.GetFrame(Agent.Animation, time);
 }
