@@ -14,6 +14,9 @@ namespace RevenantCore.Graphics;
 /// <param name="millisPerFrame">How many milliseconds to spend on each frame.</param>
 public class Animation(Drawable[] sprites, int millisPerFrame)
 {
+    internal int FrameCount => sprites.Length;
+    internal int MillisPerFrame => millisPerFrame;
+
     /// <summary>
     /// Gets the animation frame to display for the current time.
     /// This object does not track position or rotation information;
@@ -25,6 +28,42 @@ public class Animation(Drawable[] sprites, int millisPerFrame)
 }
 
 /// <summary>
+/// A wrapper for an animation which displays it once, then ends.
+/// </summary>
+/// <param name="anims">The animation collection query for an animation.</param>
+/// <param name="key">The animation key by which this animation is identified in the containing collection.</param>
+public class OneShotAnimation(AnimationCollection anims, string key) : ITickable
+{
+    private readonly Animation anim = anims.GetAnimation(key);
+    private FrameTime startTime = new();
+
+    public bool IsDead { get; private set; } = false;
+
+    /// <summary>
+    /// The animation key by which this animation is identified in the containing collection.
+    /// </summary>
+    public string Key => key;
+
+    public FrameTime GetTime(FrameTime time) => time - startTime;
+
+    public void Create(Scene scene, FrameTime time)
+    {
+        startTime = new(new(time.GameTime.TotalGameTime, time.GameTime.ElapsedGameTime));
+    }
+
+    public void Tick(Scene scene, FrameTime time)
+    {
+        if ((time.Millis - startTime.Millis) / anim.MillisPerFrame >= anim.FrameCount)
+            IsDead = true;
+    }
+
+    public void Glean(Scene scene, FrameTime time)
+    {
+        IsDead = false;
+    }
+}
+
+/// <summary>
 /// A collection of animations which can be queried for specific keys.
 /// </summary>
 /// <param name="animations">The dictionary of animations to be queried for frames.</param>
@@ -32,17 +71,25 @@ public class Animation(Drawable[] sprites, int millisPerFrame)
 public class AnimationCollection(FrozenDictionary<string, Animation> animations, string? defAnim)
 {
     /// <summary>
+    /// Queries the animation collection for an animation.
+    /// </summary>
+    /// <param name="key">The key to query the animation dictionary for.</param>
+    /// <returns>The animation for the given key.</returns>
+    /// <exception cref="ArgumentException">Thrown if the given animation key does not exist and this collection does not have a default.</exception>
+    internal Animation GetAnimation(string key) =>
+        (animations.TryGetValue(key, out Animation? animation)
+            || (defAnim != null && animations.TryGetValue(defAnim, out animation)))
+        ? animation
+        : throw new ArgumentException("No animations were found for the requested key and no default was found", nameof(key));
+
+    /// <summary>
     /// Queries the animation collection for an animation, then finds that animation's frame for the given time.
     /// </summary>
     /// <param name="key">The key to query the animation dictionary for.</param>
     /// <param name="time">The time to find the animation's current frame for.</param>
     /// <returns>The frame to be drawn for the given animation key and time.</returns>
     /// <exception cref="ArgumentException">Thrown if the given animation key does not exist and this collection does not have a default.</exception>
-    public Drawable GetFrame(string key, FrameTime time) =>
-        (animations.TryGetValue(key, out Animation? animation)
-            || (defAnim != null && animations.TryGetValue(defAnim, out animation)))
-        ? animation.GetFrame(time)
-        : throw new ArgumentException("No animations were found for the requested key and no default was found", nameof(key));
+    public Drawable GetFrame(string key, FrameTime time) => GetAnimation(key).GetFrame(time);
 }
 
 /// <summary>

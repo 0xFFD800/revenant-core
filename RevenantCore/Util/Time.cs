@@ -19,4 +19,10 @@ public record FrameTime(GameTime GameTime)
     /// The total number of milliseconds which have elapsed since the previous frame.
     /// </summary>
     public double MillisElapsed => GameTime.ElapsedGameTime.TotalMilliseconds;
+
+    public static FrameTime operator +(FrameTime l, FrameTime r) => new(new GameTime(
+        l.GameTime.TotalGameTime + r.GameTime.TotalGameTime, l.GameTime.ElapsedGameTime + r.GameTime.ElapsedGameTime));
+
+    public static FrameTime operator -(FrameTime l, FrameTime r) => new(new GameTime(
+        l.GameTime.TotalGameTime - r.GameTime.TotalGameTime, l.GameTime.ElapsedGameTime - r.GameTime.ElapsedGameTime));
 }

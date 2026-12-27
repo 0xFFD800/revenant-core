@@ -14,6 +14,7 @@ namespace RevenantCore.Entities;
 /// <param name="core">The core which will load data for this entity.</param>
 public class Entity(EntitySpec spec, Core core) : ICollideable, ITickable, IVisible
 {
+    private OneShotAnimation? animation;
     private Vector3 bounds = spec.Bounds.Data;
     protected readonly AnimationCollection anims = core.LoadAnimationCollection(spec.Animations);
 
@@ -23,6 +24,7 @@ public class Entity(EntitySpec spec, Core core) : ICollideable, ITickable, IVisi
     /// </summary>
     public IAgent Agent { get; set; } = spec.Agent.Create();
 
+    protected string Animation => animation?.Key ?? Agent.Animation;
     public BoundingBox CollisionBox => new(
         Position - new Vector3(bounds.X / 2, 0, bounds.Z / 2),
         Position + new Vector3(bounds.X / 2, bounds.Y, bounds.Z / 2));
@@ -37,6 +39,12 @@ public class Entity(EntitySpec spec, Core core) : ICollideable, ITickable, IVisi
     public string ID => spec.Id;
 
     public InteractionType[] Interactions => Agent.Interactions;
+
+    public virtual void Animate(string key, Scene scene, FrameTime time)
+    {
+        animation = new(anims, key);
+        animation.Create(scene, time);
+    }
 
     public virtual void Create(Scene scene, FrameTime time)
     {
@@ -53,17 +61,26 @@ public class Entity(EntitySpec spec, Core core) : ICollideable, ITickable, IVisi
     public void Glean(Scene scene, FrameTime time)
     {
         Agent.Glean(scene, time);
+        animation.Glean(scene, time);
     }
 
     public void Tick(Scene scene, FrameTime time)
     {
         Agent.Apply(this, scene, time);
+        animation?.Tick(scene, time);
+        if (animation?.IsDead ?? false)
+        {
+            animation.Glean(scene, time);
+            animation = null;
+        }
     }
+
+    protected FrameTime GetAnimTime(FrameTime sceneTime) => animation?.GetTime(sceneTime) ?? sceneTime; 
 
     /// <summary>
     /// Selects the current gameplay frame to draw based on the in-game time.
     /// </summary>
     /// <param name="time">The current in-game time.</param>
     /// <returns>The frame to draw at the current time.</returns>
-    public virtual Drawable GetFrame(FrameTime time) => anims.GetFrame(Agent.Animation, time);
+    public virtual Drawable GetFrame(FrameTime time) => anims.GetFrame(Animation, GetAnimTime(time));
 }
